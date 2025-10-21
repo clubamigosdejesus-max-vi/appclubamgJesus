@@ -8,13 +8,13 @@ class PublicacionesPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text('Publicaciones')),
       body: Column(children: [
-        ElevatedButton(onPressed: ()=> pub.fetchAll(), child: Text('Refrescar')),
+        ElevatedButton(onPressed: ()=> pub.fetchPublicaciones(), child: Text('Refrescar')),
         Expanded(
           child: ListView.builder(
-            itemCount: pub.items.length,
+            itemCount: pub.publicaciones.length,
             itemBuilder: (_,i) => ListTile(
-              title: Text(pub.items[i].titulo),
-              subtitle: Text(pub.items[i].descripcion),
+              title: Text(pub.publicaciones[i].titulo),
+              subtitle: Text(pub.publicaciones[i].descripcion),
             ),
           ),
         ),

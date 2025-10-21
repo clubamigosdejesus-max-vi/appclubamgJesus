@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/models/usuario_model.dart';
 import '../data/services/auth_service.dart';
-import '../data/services/api_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthProvider with ChangeNotifier {

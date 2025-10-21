@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/auth_response.dart';
 import 'api_client.dart';
-import 'package:http/http.dart' as http;
 
 class AuthService {
   final ApiClient client;

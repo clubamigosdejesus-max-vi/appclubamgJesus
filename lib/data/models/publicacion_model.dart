@@ -1,20 +1,45 @@
 class PublicacionModel {
-  final int? id;
+  final int id;
   final String titulo;
   final String descripcion;
-  final String? imagenPath; // url o path
+  final String imagenUrl;
+  final String? fecha;
 
   PublicacionModel({
-    this.id,
+    required this.id,
     required this.titulo,
     required this.descripcion,
-    this.imagenPath,
+    required this.imagenUrl,
+    this.fecha,
   });
 
-  factory PublicacionModel.fromJson(Map<String, dynamic> json) => PublicacionModel(
-    id: json['id'],
-    titulo: json['titulo'] ?? json['title'] ?? '',
-    descripcion: json['descripcion'] ?? json['description'] ?? '',
-    imagenPath: json['imagen_path'] ?? json['image'] ?? null,
-  );
+  factory PublicacionModel.fromJson(Map<String, dynamic> json) {
+    return PublicacionModel(
+      id: json['id'],
+      titulo: json['titulo'] ?? '',
+      descripcion: json['descripcion'] ?? '',
+      imagenUrl: json['imagenUrl'] ?? '',
+      fecha: json['fecha'],
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'titulo': titulo,
+      'descripcion': descripcion,
+      'imagenUrl': imagenUrl,
+      'fecha': fecha,
+    };
+  }
+
+  PublicacionModel copyWithFromMap(Map<String, dynamic> map) {
+    return PublicacionModel(
+      id: id,
+      titulo: map['titulo'] ?? titulo,
+      descripcion: map['descripcion'] ?? descripcion,
+      imagenUrl: map['imagenUrl'] ?? imagenUrl,
+      fecha: map['fecha'] ?? fecha,
+    );
+  }
 }

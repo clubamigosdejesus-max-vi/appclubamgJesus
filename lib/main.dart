@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:go_router/go_router.dart';
 
 import 'core/theme/app_theme.dart';
 import 'data/services/api_client.dart';
 import 'data/services/auth_service.dart';
-import 'data/services/publicaciones_service.dart';
 import 'data/services/aportes_service.dart';
-import 'data/services/juegos_service.dart';
 import 'providers/auth_provider.dart';
 import 'providers/publicaciones_provider.dart';
 import 'providers/aportes_provider.dart';
@@ -23,36 +22,41 @@ void main() async {
 
   final apiClient = await ApiClient.create();
   final authService = AuthService(apiClient);
-  final publicacionesService = PublicacionesService(apiClient);
   final aportesService = AportesService(apiClient);
-  final juegosService = JuegosService(apiClient);
 
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider(authService)),
-        ChangeNotifierProvider(create: (_) => PublicacionesProvider(publicacionesService)),
+        ChangeNotifierProvider(create: (_) => PublicacionesProvider()),
         ChangeNotifierProvider(create: (_) => AportesProvider(aportesService)),
-        // agrega otros providers
       ],
-      child: MyApp(),
+      child: const MyApp(),
     ),
   );
 }
 
 class MyApp extends StatelessWidget {
-  @override Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Club Amigos',
-      theme: appTheme,
-      initialRoute: '/',
-      routes: {
-        '/': (_) => LoginPage(),
-        '/register': (_) => RegisterPage(),
-        '/home': (_) => HomePage(),
-        '/publicaciones': (_) => PublicacionesPage(),
-        '/aportes': (_) => AportesPage(),
-      },
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final GoRouter router = GoRouter(
+      initialLocation: '/home',
+      routes: [
+        GoRoute(path: '/', builder: (context, state) =>  LoginPage()),
+       GoRoute(path: '/register', builder: (context, state) => const RegisterPage()),
+        GoRoute(path: '/home', builder: (context, state) =>  HomePage()),
+        GoRoute(path: '/publicaciones', builder: (context, state) =>  PublicacionesPage()),
+        GoRoute(path: '/aportes', builder: (context, state) =>  AportesPage()),
+      ],
     );
-  }
+
+    return MaterialApp.router(
+  routerConfig: router,
+  title: 'Club Amigos',
+  theme: appTheme,
+  debugShowCheckedModeBanner: false,
+    );
+ }
 }
