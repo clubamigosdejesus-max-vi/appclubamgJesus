@@ -93,10 +93,17 @@ class _HomePageState extends State<HomePage>
                         ...publicaciones
                             .map((pub) => _buildCard(pub))
                             .toList(),
-                        const SizedBox(height: 30),
-                        _buildBottomButtons(context),
+                        // Espacio al final para que el contenido no quede pegado
+                        const SizedBox(height: 100),
                       ],
                     ),
+        ),
+      ),
+      // Fija los botones al fondo de la pantalla
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: _buildBottomButtons(context),
         ),
       ),
     );
@@ -242,12 +249,7 @@ class _HomePageState extends State<HomePage>
             title: const Text("Contactarnos"),
             onTap: () {},
           ),
-          ListTile(
-            leading:
-                const Icon(Icons.swap_horiz, color: Colors.orangeAccent),
-            title: const Text("Cambiar sesión"),
-            onTap: () {},
-          ),
+         
           ListTile(
             leading: const Icon(Icons.logout, color: Colors.redAccent),
             title: const Text("Cerrar sesión"),

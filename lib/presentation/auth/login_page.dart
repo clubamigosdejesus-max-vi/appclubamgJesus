@@ -62,8 +62,17 @@ class _LoginPageState extends State<LoginPage>
     // 🔹 Simulación temporal de autenticación
     await Future.delayed(const Duration(seconds: 2));
 
-    if (documento == "123" && password == "1234") {
-      // ✅ Login exitoso
+    // 🔹 Validación de roles
+    if (documento == "admin" && password == "admin123") {
+      //  Usuario administrador
+      if (mounted) {
+        _showSnackBar("Bienvenido Administrador 👑", Colors.green);
+        Future.delayed(const Duration(milliseconds: 500), () {
+          context.go('/admin');
+        });
+      }
+    } else if (documento == "123" && password == "1234") {
+      //  Usuario normal
       if (mounted) {
         _showSnackBar("Inicio de sesión exitoso 🎉", Colors.green);
         Future.delayed(const Duration(milliseconds: 500), () {
@@ -71,7 +80,7 @@ class _LoginPageState extends State<LoginPage>
         });
       }
     } else {
-      // ❌ Credenciales incorrectas
+      //  Credenciales incorrectas
       _showSnackBar("Documento o contraseña incorrectos.", Colors.red);
     }
 
@@ -127,7 +136,7 @@ class _LoginPageState extends State<LoginPage>
                     ),
                     const SizedBox(height: 20),
 
-                    // Campo de contraseña con ojito 👁️
+                    // Campo de contraseña 
                     TextField(
                       controller: _passwordController,
                       obscureText: _obscurePassword,

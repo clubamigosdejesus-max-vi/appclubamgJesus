@@ -1,46 +1,84 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../providers/aportes_provider.dart';
-import '../../core/widgets/custom_input.dart';
-import '../../core/widgets/custom_button.dart';
+import 'aporte_pago_page.dart';
 
-class AportesPage extends StatefulWidget {
-  @override State<AportesPage> createState() => _AportesPageState();
+class AporteInicioPage extends StatefulWidget {
+  const AporteInicioPage({super.key});
+
+  @override
+  State<AporteInicioPage> createState() => _AporteInicioPageState();
 }
 
-class _AportesPageState extends State<AportesPage> {
+class _AporteInicioPageState extends State<AporteInicioPage> {
   final montoCtrl = TextEditingController();
-  final metodo = TextEditingController(text: 'MercadoPago');
 
-  @override Widget build(BuildContext context) {
-    final aportes = Provider.of<AportesProvider>(context);
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Aportes')),
-      body: Padding(
-        padding: EdgeInsets.all(16),
-        child: Column(children: [
-          CustomInput(hint: 'Monto', controller: montoCtrl),
-          SizedBox(height:10),
-          CustomButton(label: 'Donar', onPressed: () async {
-            final payload = {
-              'monto': double.tryParse(montoCtrl.text) ?? 0.0,
-              'metodo_pago': metodo.text,
-            };
-            try {
-              final r = await aportes.create(payload);
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Aporte registrado #${r.id}')));
-            } catch(e) {
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
-            }
-          }),
-          Expanded(child: ListView.builder(
-            itemCount: aportes.items.length,
-            itemBuilder: (_, i) => ListTile(
-              title: Text('Aporte \$${aportes.items[i].monto}'),
-              subtitle: Text(aportes.items[i].estado),
-            ),
-          ))
-        ]),
+      backgroundColor: const Color(0xFFA8E3E8),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFA8E3E8),
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset('lib/assets/logos/logo_club.png', height: 80),
+              const SizedBox(height: 20),
+              const Text(
+                'En este espacio podrás apoyar al Club Amigos de Jesús de manera voluntaria',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 30),
+              const Text('¿Cuánto deseas aportar?',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: montoCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 30),
+              ElevatedButton(
+                onPressed: () {
+                  final monto = double.tryParse(montoCtrl.text);
+                  if (monto != null && monto > 0) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AportePagoPage(monto: monto),
+                      ),
+                    );
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF009FB7),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 40, vertical: 14),
+                ),
+                child: const Text('Siguiente'),
+              ),
+              const SizedBox(height: 40),
+              Image.asset(
+                'lib/assets/logos/logo_deeco.png',
+                height: 100,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

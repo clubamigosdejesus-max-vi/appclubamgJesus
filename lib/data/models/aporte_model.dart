@@ -4,6 +4,11 @@ class AporteModel {
   final double monto;
   final String metodoPago;
   final String estado;
+  final String? descripcion;
+  final String? fecha;
+
+  // Getters para compatibilidad
+  double get valor => monto;
 
   AporteModel({
     this.id,
@@ -11,20 +16,26 @@ class AporteModel {
     required this.monto,
     required this.metodoPago,
     required this.estado,
+    this.descripcion,
+    this.fecha,
   });
 
   factory AporteModel.fromJson(Map<String, dynamic> json) => AporteModel(
-    id: json['id'],
-    usuarioId: json['usuario_id'],
-    monto: (json['monto'] as num).toDouble(),
-    metodoPago: json['metodo_pago'],
-    estado: json['estado'],
-  );
+        id: json['id'],
+        usuarioId: json['usuario_id'] ?? json['usuarioId'] ?? 0,
+        monto: (json['monto'] as num?)?.toDouble() ?? 0.0,
+        metodoPago: json['metodo_pago'] ?? json['metodoPago'] ?? '',
+        estado: json['estado'] ?? 'pendiente',
+        descripcion: json['descripcion'],
+        fecha: json['fecha'],
+      );
 
   Map<String, dynamic> toJson() => {
-    'usuario_id': usuarioId,
-    'monto': monto,
-    'metodo_pago': metodoPago,
-    'estado': estado,
-  };
+        'usuario_id': usuarioId,
+        'monto': monto,
+        'metodo_pago': metodoPago,
+        'estado': estado,
+        if (descripcion != null) 'descripcion': descripcion,
+        if (fecha != null) 'fecha': fecha,
+      };
 }
