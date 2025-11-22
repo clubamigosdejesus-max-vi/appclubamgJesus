@@ -4,6 +4,14 @@ import '../../data/services/api_client.dart';
 import '../../data/services/aportes_service.dart';
 import '../../data/models/aporte_model.dart';
 import 'widgets/admin_navbar.dart';
+import '../../data/services/banner_service.dart';
+import 'package:file_picker/file_picker.dart';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'dart:async';
+import 'package:clubamgj/core/widgets/safe_network_image.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 class AdminHomePage extends StatefulWidget {
   const AdminHomePage({super.key});
@@ -12,15 +20,27 @@ class AdminHomePage extends StatefulWidget {
   State<AdminHomePage> createState() => _AdminHomePageState();
 }
 
-class _AdminHomePageState extends State<AdminHomePage> {
+ class _AdminHomePageState extends State<AdminHomePage> {
   bool _cargandoMov = false;
   List<AporteModel> _movimientos = [];
   Map<String, double> _datosSemana = {}; // día de la semana -> total aportes
+
+  VoidCallback? _bannerListener;
+  final TextEditingController _bannerController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _cargarMovimientos();
+    // inicializar banner
+    _bannerListener = () {
+      if (mounted) setState(() {});
+    };
+    BannerService.instance.init().then((_) {
+      setState(() {});
+      _bannerController.text = BannerService.instance.bannerUrlNotifier.value ?? '';
+      BannerService.instance.bannerUrlNotifier.addListener(_bannerListener!);
+    });
   }
 
   Future<void> _cargarMovimientos() async {
@@ -154,6 +174,121 @@ class _AdminHomePageState extends State<AdminHomePage> {
                 ),
 
                 const SizedBox(height: 20),
+
+                // Banner editor
+                Card(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  elevation: 2,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Banner homepage', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _bannerController,
+                          decoration: const InputDecoration(
+                            labelText: 'URL de la imagen',
+                            hintText: 'https://ejemplo.com/banner.jpg',
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            ElevatedButton(
+                              onPressed: () async {
+                                final url = _bannerController.text.trim();
+                                await BannerService.instance.setBannerUrl(url.isEmpty ? null : url);
+                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Banner actualizado')));
+                              },
+                              child: const Text('Guardar'),
+                            ),
+                            const SizedBox(width: 8),
+                            TextButton(
+                              onPressed: () async {
+                                _bannerController.clear();
+                                await BannerService.instance.setBannerUrl(null);
+                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Banner eliminado')));
+                              },
+                              child: const Text('Eliminar'),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton.icon(
+                              icon: const Icon(Icons.file_upload),
+                              label: const Text('Seleccionar y subir'),
+                              onPressed: () async {
+                                // pick image
+                                final result = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+                                if (result == null || result.files.isEmpty) return;
+                                final file = result.files.first;
+                                final bytes = file.bytes;
+                                final name = file.name;
+                                if (bytes == null) {
+                                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo leer el archivo')));
+                                  return;
+                                }
+
+                                // Validate size (max 5 MB)
+                                const maxBytes = 5 * 1024 * 1024;
+                                if (file.size > maxBytes) {
+                                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('El archivo excede el límite de 5 MB')));
+                                  return;
+                                }
+
+                                // Validate minimal dimensions (recommended)
+                                try {
+                                  final u8 = Uint8List.fromList(bytes);
+                                  final completer = Completer<ui.Image>();
+                                  ui.decodeImageFromList(u8, (img) => completer.complete(img));
+                                  final img = await completer.future;
+                                  if (img.width < 400 || img.height < 200) {
+                                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('La imagen es muy pequeña. Se recomiendan al menos 400×200 px')));
+                                    return;
+                                  }
+                                } catch (_) {
+                                  // ignore decode errors and proceed; server-side will validate too
+                                }
+
+                                try {
+                                  final client = await ApiClient.create();
+                                  final streamed = await client.upload('/banner/upload', bytes, name);
+                                  final resp = await http.Response.fromStream(streamed);
+                                  if (resp.statusCode == 200 || resp.statusCode == 201) {
+                                    final body = jsonDecode(resp.body);
+                                    final url = body['url'] as String?;
+                                    if (url != null) {
+                                      await BannerService.instance.setBannerUrl(url);
+                                      _bannerController.text = url;
+                                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Imagen subida y banner actualizado')));
+                                    } else {
+                                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Respuesta inválida del servidor')));
+                                    }
+                                  } else {
+                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error subiendo imagen: ${resp.statusCode}')));
+                                  }
+                                } catch (e) {
+                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        if (BannerService.instance.bannerUrlNotifier.value != null)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: SafeNetworkImage(
+                              BannerService.instance.bannerUrlNotifier.value!,
+                              height: 120,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
 
                 // Tarjeta de gráfico de la semana (simulada)
                 Card(
@@ -336,5 +471,13 @@ class _AdminHomePageState extends State<AdminHomePage> {
         ),
       ),
     );
+  }
+  @override
+  void dispose() {
+    if (_bannerListener != null) {
+      BannerService.instance.bannerUrlNotifier.removeListener(_bannerListener!);
+    }
+    _bannerController.dispose();
+    super.dispose();
   }
 }

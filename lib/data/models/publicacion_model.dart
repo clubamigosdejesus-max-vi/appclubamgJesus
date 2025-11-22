@@ -18,7 +18,9 @@ class PublicacionModel {
       id: json['id'],
       titulo: json['titulo'] ?? '',
       descripcion: json['descripcion'] ?? '',
-      imagenUrl: json['imagenUrl'] ?? '',
+      // Acepta varias formas que el backend pueda devolver la ruta/URL:
+      // imagenPath (entity), imagenUrl (legacy) o imagen_path (DB column).
+      imagenUrl: json['imagenPath'] ?? json['imagenUrl'] ?? json['imagen_path'] ?? '',
       fecha: json['fecha'],
     );
   }
@@ -28,7 +30,8 @@ class PublicacionModel {
       'id': id,
       'titulo': titulo,
       'descripcion': descripcion,
-      'imagenUrl': imagenUrl,
+      // Al enviar al backend usamos 'imagenPath' para coincidir con la entidad
+      'imagenPath': imagenUrl,
       'fecha': fecha,
     };
   }

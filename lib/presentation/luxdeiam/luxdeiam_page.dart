@@ -1,5 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException, MissingPluginException;
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:just_audio/just_audio.dart';
+import 'package:audio_session/audio_session.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
@@ -13,6 +17,8 @@ class LuxdeiamPage extends StatefulWidget {
 class _LuxdeiamPageState extends State<LuxdeiamPage> {
   final AudioPlayer _player = AudioPlayer();
   bool _isPlaying = false;
+  // Guardar la suscripción para poder cancelar en dispose
+  StreamSubscription<bool>? _playingSub;
   late final String _radioUrl =
       dotenv.env['RADIO_STREAM_URL'] ?? 'https://aplicaciones.tustreaming.co/home/5418df5cbbaecee3';
 
@@ -23,6 +29,8 @@ class _LuxdeiamPageState extends State<LuxdeiamPage> {
 
   @override
   void dispose() {
+    // cancelar suscripciones para evitar callbacks después de dispose
+    _playingSub?.cancel();
     _player.dispose();
     super.dispose();
   }
@@ -30,38 +38,96 @@ class _LuxdeiamPageState extends State<LuxdeiamPage> {
   @override
   void initState() {
     super.initState();
+    // Inicializar la sesión de audio para mejores resultados en plataformas móviles
+    // y de escritorio. No bloqueamos el initState: configuramos en background.
+    // Inicializar AudioSession solo en plataformas soportadas (no web) y
+    // evitando llamadas que pueden lanzar MissingPluginException en Windows.
+    (() async {
+      if (kIsWeb) return;
+      if (defaultTargetPlatform == TargetPlatform.windows) {
+        debugPrint('Saltando AudioSession en Windows (podría no ser soportado)');
+        return;
+      }
+      try {
+        final session = await AudioSession.instance;
+        await session.configure(const AudioSessionConfiguration.music());
+      } catch (e) {
+        // Ignorar si no está disponible, pero loguear para depuración.
+        debugPrint('AudioSession configure error: $e');
+      }
+    })();
+
+    // Escuchar cambios en el estado de reproducción para actualizar el botón
+    _playingSub = _player.playingStream.listen((playing) {
+      if (mounted) setState(() => _isPlaying = playing);
+    }, onError: (e, st) {
+      debugPrint('playingStream error: $e');
+      debugPrint('$st');
+    });
   }
 
   Future<void> _toggleRadio() async {
+    // Envolver todo en un try/catch para capturar cualquier excepción no esperada
     try {
       if (_isPlaying) {
         await _player.stop();
-        setState(() => _isPlaying = false);
         return;
       }
 
-      // Intento 1: URL configurada (debe ser un stream/directo .mp3/.aac/.m3u8)
-      await _player.setUrl(_radioUrl);
+      // Validar que la URL sea válida y tenga esquema HTTP/HTTPS
+      final uri = Uri.tryParse(_radioUrl);
+      if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('La URL de la emisora no es válida (debe comenzar por http/https).')),
+        );
+        return;
+      }
+
+      debugPrint('LuxDei: setting source $_radioUrl');
+      await _player.setAudioSource(AudioSource.uri(uri));
       await _player.play();
-      setState(() => _isPlaying = true);
-    } catch (e) {
-      // Intento 2: reproducir un MP3 de prueba para validar que el pipeline de audio funciona
+      return;
+    } on MissingPluginException catch (e, st) {
+      debugPrint('MissingPluginException reproduciendo $_radioUrl: $e');
+      debugPrint('$st');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Plugin nativo no disponible en esta plataforma: $e')),
+      );
+      return;
+    } on PlatformException catch (e, st) {
+      debugPrint('PlatformException reproduciendo $_radioUrl: $e');
+      debugPrint('$st');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error de plataforma al reproducir: ${e.message}')),
+      );
+      return;
+    } catch (e, st) {
+      // Mostrar el stacktrace y el error para depuración
+      debugPrint('Error reproduciendo $_radioUrl: $e');
+      debugPrint('$st');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error al reproducir la emisora: $e')),
+      );
+
+      // Intento de fallback con stream de prueba
       try {
-        await _player.setUrl(_testStreamUrl);
+        await _player.setAudioSource(AudioSource.uri(Uri.parse(_testStreamUrl)));
         await _player.play();
-        setState(() => _isPlaying = true);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'No se pudo abrir la URL de la emisora. Reproduciendo audio de prueba.\n' 
+              'No se pudo abrir la URL de la emisora. Reproduciendo audio de prueba.\n'
               'Asegúrate de usar un enlace de stream directo (por ej. .mp3, .aac, .m3u/.m3u8).',
             ),
             duration: Duration(seconds: 5),
           ),
         );
-      } catch (e2) {
+        return;
+      } catch (e2, st2) {
+        debugPrint('Error reproduciendo stream de prueba: $e2');
+        debugPrint('$st2');
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al reproducir: $e2')),
+          SnackBar(content: Text('Error al reproducir (fallback): $e2')),
         );
       }
     }
@@ -123,7 +189,9 @@ class _LuxdeiamPageState extends State<LuxdeiamPage> {
 
               // Botón Play / Pause
               ElevatedButton(
-                onPressed: _toggleRadio,
+                onPressed: (kIsWeb || defaultTargetPlatform == TargetPlatform.windows)
+                    ? () => _launchURL(_radioUrl)
+                    : _toggleRadio,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.orangeAccent,
                   shape: RoundedRectangleBorder(
@@ -132,10 +200,15 @@ class _LuxdeiamPageState extends State<LuxdeiamPage> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
                 ),
-                child: Icon(
-                  _isPlaying ? Icons.pause : Icons.play_arrow,
-                  color: Colors.white,
-                  size: 32,
+                child: Tooltip(
+                  message: (kIsWeb || defaultTargetPlatform == TargetPlatform.windows)
+                      ? 'Abrir emisora en el navegador (reproducción externa)'
+                      : (_isPlaying ? 'Pausar' : 'Reproducir'),
+                  child: Icon(
+                    _isPlaying ? Icons.pause : Icons.play_arrow,
+                    color: Colors.white,
+                    size: 32,
+                  ),
                 ),
               ),
               const SizedBox(height: 40),

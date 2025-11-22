@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/publicaciones_provider.dart';
 import '../../data/models/publicacion_model.dart';
+import '../../data/services/banner_service.dart';
+import 'package:clubamgj/core/widgets/safe_network_image.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -17,6 +19,7 @@ class _HomePageState extends State<HomePage>
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  VoidCallback? _bannerListener;
 
   @override
   void initState() {
@@ -44,10 +47,19 @@ class _HomePageState extends State<HomePage>
     );
 
     _controller.forward();
+    // Inicializar banner y suscribirse a cambios
+    _bannerListener = () {
+      if (mounted) setState(() {});
+    };
+    BannerService.instance.init().then((_) {
+      setState(() {});
+      BannerService.instance.bannerUrlNotifier.addListener(_bannerListener!);
+    });
   }
 
   @override
   void dispose() {
+    if (_bannerListener != null) BannerService.instance.bannerUrlNotifier.removeListener(_bannerListener!);
     _controller.dispose();
     super.dispose();
   }
@@ -70,7 +82,7 @@ class _HomePageState extends State<HomePage>
         ),
         title: Image.asset(
           'lib/assets/logos/logo_club.png',
-          height: 50,
+          height: 64,
         ),
         centerTitle: true,
       ),
@@ -90,9 +102,22 @@ class _HomePageState extends State<HomePage>
                   : ListView(
                       padding: const EdgeInsets.all(16),
                       children: [
-                        ...publicaciones
-                            .map((pub) => _buildCard(pub))
-                            .toList(),
+                        // Banner configurable desde panel admin
+                        if (BannerService.instance.bannerUrlNotifier.value != null &&
+                            BannerService.instance.bannerUrlNotifier.value!.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12.0),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: SafeNetworkImage(
+                                BannerService.instance.bannerUrlNotifier.value!,
+                                height: 140,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                        ...publicaciones.map((pub) => _buildCard(pub)).toList(),
                         // Espacio al final para que el contenido no quede pegado
                         const SizedBox(height: 100),
                       ],
@@ -121,15 +146,11 @@ class _HomePageState extends State<HomePage>
             ClipRRect(
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(15)),
-              child: Image.network(
+              child: SafeNetworkImage(
                 pub.imagenUrl,
                 height: 180,
                 width: double.infinity,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox(
-                  height: 180,
-                  child: Center(child: Icon(Icons.broken_image)),
-                ),
               ),
             ),
           Padding(

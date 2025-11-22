@@ -49,6 +49,8 @@ dependencies:
   just_audio: ^0.9.39
   webview_flutter: ^4.8.0
   syncfusion_flutter_charts: ^31.2.3
+  file_picker: ^5.4.0
+  
   
 
 

@@ -24,4 +24,23 @@ class AportesService {
   }
 
   // Aquí integrarás Mercado Pago: backend debe dar preference id o link
+
+  Future<Map<String, dynamic>> createPreference(Map<String, dynamic> data) async {
+    // backend endpoint: /aportes/create-preference
+    final r = await client.post('/aportes/create-preference', data);
+    if (r.statusCode == 200 || r.statusCode == 201) {
+      return jsonDecode(r.body) as Map<String, dynamic>;
+    }
+    // include server response to aid debugging
+    String body = r.body;
+    throw Exception('Error creando preferencia de pago (status: ${r.statusCode}): $body');
+  }
+
+  Future<AporteModel> getById(int id) async {
+    final r = await client.get('/aportes/$id');
+    if (r.statusCode == 200) {
+      return AporteModel.fromJson(jsonDecode(r.body));
+    }
+    throw Exception('Error al obtener aporte por id');
+  }
 }

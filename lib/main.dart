@@ -14,7 +14,7 @@ import 'providers/aportes_provider.dart';
 import 'presentation/auth/login_page.dart';
 import 'presentation/auth/register_page.dart';
 import 'presentation/home/home_page.dart';
-import 'presentation/aportes/aportes_page.dart'; // AporteInicioPage
+import 'presentation/aportes/aportes_page.dart'; 
 import 'presentation/publicaciones/publicaciones_page.dart';
 import 'presentation/luxdeiam/luxdeiam_page.dart';
 import 'presentation/movimientos/movimientos_page.dart';

@@ -45,4 +45,40 @@ class AportesProvider with ChangeNotifier {
       rethrow;
     }
   }
+
+  Future<Map<String, dynamic>> createPreference(Map<String, dynamic> payload) async {
+    try {
+      final r = await service.createPreference(payload);
+      // if backend returned a savedAporte, add it to list
+      if (r['savedAporte'] != null) {
+        try {
+          final aporte = AporteModel.fromJson(r['savedAporte']);
+          _aportes.add(aporte);
+          notifyListeners();
+        } catch (_) {}
+      }
+      return r;
+    } catch (e) {
+      _error = 'Error al crear preferencia: $e';
+      rethrow;
+    }
+  }
+
+  Future<AporteModel?> getById(int id) async {
+    try {
+      final r = await service.getById(id);
+      // update local cache
+      final index = _aportes.indexWhere((a) => a.id == r.id);
+      if (index >= 0) {
+        _aportes[index] = r;
+      } else {
+        _aportes.add(r);
+      }
+      notifyListeners();
+      return r;
+    } catch (e) {
+      _error = 'Error al obtener aporte: $e';
+      return null;
+    }
+  }
 }

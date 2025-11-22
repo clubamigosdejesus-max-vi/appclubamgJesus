@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/aportes_provider.dart';
 import 'aporte_confirmacion_page.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class AportePagoPage extends StatefulWidget {
   final double monto;
@@ -62,18 +63,35 @@ class _AportePagoPageState extends State<AportePagoPage> {
                       child: ElevatedButton(
                         onPressed: () async {
                           final payload = {
+                            'usuarioId': 1,
                             'monto': widget.monto,
-                            'metodo_pago': metodo,
+                            'descripcion': 'Aporte desde app',
                           };
                           try {
-                            final aporte = await aportes.create(payload);
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                      AporteConfirmacionPage(aporteId: aporte.id ?? 0, monto: widget.monto),
-                              ),
-                            );
+                            // create preference via provider
+                            final result = await aportes.createPreference(payload);
+                            final initPoint = result['init_point'] ?? result['initPoint'] ?? result['savedAporte']?['init_point'];
+                            final preferenceId = result['preferenceId'] ?? result['id'];
+
+                            if (initPoint != null) {
+                              // launch in external browser
+                              final uri = Uri.parse(initPoint as String);
+                              if (await canLaunchUrl(uri)) {
+                                await launchUrl(uri, mode: LaunchMode.externalApplication);
+                              } else {
+                                throw 'No se pudo abrir el navegador';
+                              }
+                              // navigate to confirmation screen (pass saved aporte id if available)
+                              final aporteId = (result['savedAporte'] != null) ? (result['savedAporte']['id'] ?? 0) : 0;
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => AporteConfirmacionPage(aporteId: aporteId, monto: widget.monto),
+                                ),
+                              );
+                            } else {
+                              throw 'No se obtuvo init_point de Mercado Pago';
+                            }
                           } catch (e) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(content: Text('Error: $e')),
